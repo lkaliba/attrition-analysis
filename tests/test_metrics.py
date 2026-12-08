@@ -153,3 +153,115 @@ def test_satisfaction_summary_sorted_ascending(sample_df):
     result = satisfaction_summary(sample_df)
     levels = list(result["job_satisfaction"])
     assert levels == sorted(levels)
+
+
+# ---------------------------------------------------------------------------
+# attrition_rate — additional
+# ---------------------------------------------------------------------------
+
+def test_attrition_rate_rounds_to_two_decimals():
+    # 1 of 3 = 33.333...% — verifies round(..., 2) is applied
+    df = pd.DataFrame({
+        "employee_id": [1, 2, 3],
+        "attrition":   ["Yes", "No", "No"],
+    })
+    assert attrition_rate(df) == 33.33
+
+
+# ---------------------------------------------------------------------------
+# attrition_by_department — additional
+# ---------------------------------------------------------------------------
+
+def test_attrition_by_department_employee_and_leaver_counts(sample_df):
+    # Verify the raw counts, not just the derived rate.
+    result = attrition_by_department(sample_df).set_index("department")
+    assert result.loc["Sales", "employees"] == 2
+    assert result.loc["Sales", "leavers"]   == 1
+    assert result.loc["HR",    "employees"] == 2
+    assert result.loc["HR",    "leavers"]   == 1
+    assert result.loc["IT",    "employees"] == 2
+    assert result.loc["IT",    "leavers"]   == 1
+
+
+def test_attrition_by_department_rate_rounds():
+    # 1 of 3 employees left — rate should be 33.33, not 33.333...
+    df = pd.DataFrame({
+        "employee_id": [1, 2, 3],
+        "department":  ["Sales", "Sales", "Sales"],
+        "attrition":   ["Yes", "No", "No"],
+    })
+    result = attrition_by_department(df)
+    assert result.iloc[0]["attrition_rate"] == 33.33
+
+
+# ---------------------------------------------------------------------------
+# attrition_by_overtime — additional
+# ---------------------------------------------------------------------------
+
+def test_attrition_by_overtime_employee_and_leaver_counts(sample_df):
+    # sample_df: Yes workers are emps 1, 4, 5 (all left); No workers 2, 3, 6 (none left)
+    result = attrition_by_overtime(sample_df).set_index("overtime")
+    assert result.loc["Yes", "employees"] == 3
+    assert result.loc["Yes", "leavers"]   == 3
+    assert result.loc["No",  "employees"] == 3
+    assert result.loc["No",  "leavers"]   == 0
+
+
+def test_attrition_by_overtime_partial_rates():
+    # 1 of 2 Yes left = 50%; 1 of 2 No left = 50% — not extreme values
+    df = pd.DataFrame({
+        "employee_id": [1, 2, 3, 4],
+        "overtime":    ["Yes", "Yes", "No", "No"],
+        "attrition":   ["Yes", "No",  "Yes", "No"],
+    })
+    result = attrition_by_overtime(df).set_index("overtime")
+    assert result.loc["Yes", "attrition_rate"] == 50.0
+    assert result.loc["No",  "attrition_rate"] == 50.0
+
+
+# ---------------------------------------------------------------------------
+# average_income_by_attrition — additional
+# ---------------------------------------------------------------------------
+
+def test_average_income_rounds_to_two_decimals():
+    # 3 leavers: 1000, 2000, 10000 → mean = 13000/3 = 4333.333... → 4333.33
+    df = pd.DataFrame({
+        "employee_id":    [1,     2,     3,      4],
+        "monthly_income": [1000,  2000,  10000,  6000],
+        "attrition":      ["Yes", "Yes", "Yes",  "No"],
+    })
+    result = average_income_by_attrition(df).set_index("attrition")
+    assert result.loc["Yes", "avg_monthly_income"] == 4333.33
+
+
+# ---------------------------------------------------------------------------
+# satisfaction_summary — additional
+# ---------------------------------------------------------------------------
+
+def test_satisfaction_summary_employee_and_leaver_counts(sample_df):
+    # Verify raw counts for each satisfaction level, not just the derived rate.
+    result = satisfaction_summary(sample_df).set_index("job_satisfaction")
+    # Sat 1: emp 1 (Yes)        → 1 employee, 1 leaver
+    assert result.loc[1, "total_employees"] == 1
+    assert result.loc[1, "leavers"]         == 1
+    # Sat 2: emps 4, 5 (Yes×2)  → 2 employees, 2 leavers
+    assert result.loc[2, "total_employees"] == 2
+    assert result.loc[2, "leavers"]         == 2
+    # Sat 3: emp 3 (No)         → 1 employee, 0 leavers
+    assert result.loc[3, "total_employees"] == 1
+    assert result.loc[3, "leavers"]         == 0
+    # Sat 4: emps 2, 6 (No×2)   → 2 employees, 0 leavers
+    assert result.loc[4, "total_employees"] == 2
+    assert result.loc[4, "leavers"]         == 0
+
+
+def test_satisfaction_summary_mixed_rate():
+    # Sat 2: 1 of 2 left = 50%  — a non-extreme rate guards the denominator fix
+    df = pd.DataFrame({
+        "employee_id":      [1,     2,    3],
+        "job_satisfaction": [2,     2,    3],
+        "attrition":        ["Yes", "No", "Yes"],
+    })
+    result = satisfaction_summary(df).set_index("job_satisfaction")
+    assert result.loc[2, "attrition_rate"] == 50.0
+    assert result.loc[3, "attrition_rate"] == 100.0
