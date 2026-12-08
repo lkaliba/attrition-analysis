@@ -1,6 +1,6 @@
 import pandas as pd
 import pytest
-from metrics import (
+from src.metrics import (
     attrition_rate,
     attrition_by_department,
     attrition_by_overtime,
